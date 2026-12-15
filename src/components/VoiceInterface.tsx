@@ -229,6 +229,27 @@ export default function VoiceInterface() {
             sessionId,
         };
 
+        // Safety net: save the transcript BEFORE generating the report, so a
+        // long-transcript timeout in generate-report still leaves the session
+        // recoverable via /api/refulfill. Fire-and-forget; its failure never
+        // blocks report generation.
+        try {
+            await fetch('/api/save-session', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email,
+                    firstName,
+                    sessionId,
+                    transcript: transcriptText,
+                    report: null,
+                    sessionState: sessionStateForReport,
+                    createdAt: new Date().toISOString(),
+                }),
+                keepalive: true,
+            });
+        } catch (err) { console.warn('pre-generation save-session failed:', err); }
+
         let report: Record<string, string> | null = null;
         try {
             const reportRes = await fetch('/api/generate-report', {
